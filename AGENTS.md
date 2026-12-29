@@ -1,13 +1,41 @@
 # Repository Guidelines
 
+As of 2026-12-29, verified against the code
+
+## Purpose and Scope
+
+`github.com/minio/pkg/v3` provides Go libraries for MinIO projects. The only executable entry point in this checkout generates the MIME database.
+
 ## Project Structure & Module Organization
 Packages are scoped by capability at the repo root (for example `policy`, `ldap`, `randreader`, `sync`). Shared primitives live in `env`, `net`, `safe`, and `xtime`, while integration helpers such as certificates sit under `certs/`. Tests follow Go’s convention of co-locating `_test.go` files beside the code they exercise. No secondary Go modules exist; the single `go.mod` at the root governs builds.
 
+| Topic | Path |
+| --- | --- |
+| Module and dependencies | `go.mod` |
+| IAM and bucket policies, including conditions | `policy/`, `policy/condition/` |
+| LDAP connections and configuration validation | `ldap/ldap.go`, `ldap/validation.go` |
+| TLS certificate loading and reloading | `certs/` |
+| GitHub Actions and local check targets | `.github/workflows/`, `Makefile`, `.golangci.yml` |
+
+## Main Flows
+
+1. For IAM policies, decode and validate JSON with `ParseConfig` or `ParseConfigStrict`. Preserve both validation paths because strict validation rejects some statements accepted for compatibility. `Policy.Decide` checks matching denies before owner access or allow rules.
+2. For LDAP configuration, `Config.Validate` checks connection settings, connects and binds, then validates search settings. `Config.ValidateOffline` checks configuration without connecting to LDAP.
+
+## Delivery
+
+A merge that pushes to `main` triggers the Go checks, LDAP integration tests, and vulnerability analysis. Pull requests targeting `main` trigger the same checks. Vulnerability analysis also runs on pushes to and pull requests targeting `master`. The checked-in workflows end after these checks.
+
 ## Build, Test, and Development Commands
-- `make lint` – installs tooling via `make getdeps` when missing, then runs `golangci-lint` with the repo’s strict config.
-- `make test` – executes `make lint` and `go test -race -tags kqueue ./...` to cover all packages.
-- `make test-ldap` – focuses on the `ldap` package against the endpoint defined in `LDAP_TEST_SERVER`.
-- `make clean` – removes cache binaries and editor swap artifacts.
+
+The workflows request Go `1.25.x` on Ubuntu. `go.mod` requires Go `1.26.1`.
+
+- `.github/workflows/go.yml` runs `make test`, which runs `make lint` and `go test -race -tags kqueue ./...`.
+- `.github/workflows/ldap.yaml` starts OpenLDAP and sets `LDAP_TEST_SERVER` before running `make test-ldap`. The target runs lint and `go test -v -race ./ldap`. Without the variable, `TestConfigValidator` skips.
+- `.github/workflows/vulncheck.yml` runs `go install golang.org/x/vuln/cmd/govulncheck@latest` and `govulncheck ./...`.
+- `make lint` runs `make getdeps` on every invocation, downloading the linter installer, then runs `golangci-lint` with `--build-tags kqueue --timeout=10m --config ./.golangci.yml`.
+- `make clean` deletes files matching `*.test` and `*~`.
+
 Run these commands before opening a pull request; they mirror the CI stack.
 
 ## Coding Style & Naming Conventions
