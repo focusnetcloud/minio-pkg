@@ -27,7 +27,7 @@ jobs:
           if not page:
               errors.append("AGENTS.md is missing")
           else:
-              if "AGENTS.md" not in read("CLAUDE.md"):
+              if "AGENTS.md" not in read("CLAUDE.md") and pathlib.Path("CLAUDE.md").resolve() != pathlib.Path("AGENTS.md").resolve():
                   errors.append("CLAUDE.md is missing or does not point to AGENTS.md (one line is enough: @AGENTS.md)")
               date = re.search(r"^(?:As of (\d{4})-(\d\d)-(\d\d)|Stand:? (\d\d)\.(\d\d)\.(\d{4}))", page, re.M)
               if not date:
